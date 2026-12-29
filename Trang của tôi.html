@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trang của tôi</title>
+<meta name="claude:search" content="Landing page tiếng Việt có khung tên, ảnh hoặc video nền và các mục nội dung mở ra trang con. Chủ trang chỉnh sửa, người khác chỉ xem.">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#14213d;--panel:rgba(14,22,44,.72);--ink:#fff;--soft:#c9d3ee;--hi:#ffd166;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Be Vietnam Pro",system-ui,sans-serif;min-height:100vh}
+#bg{position:fixed;inset:0;z-index:-1}#bg>*{width:100%;height:100%;object-fit:cover}#bg:after{content:"";position:absolute;inset:0;background:#0006}
+main{max-width:900px;margin:auto;padding:20px 16px 90px}
+header,article{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:center;text-align:center;border-radius:18px;overflow-wrap:anywhere}
+header{min-height:230px;align-items:center;padding:20px 16px;margin:16px 0;background:var(--panel);border:2px solid #ffffff59}
+h1{font-size:clamp(1.8rem,8vw,3rem);line-height:1.15;margin:16px 0 4px;font-weight:800;text-shadow:0 2px 16px #0009}
+p{margin:0;white-space:pre-wrap}.sub{color:var(--soft);font-weight:500}
+#grid{display:grid;grid-template-columns:minmax(0,230px);justify-content:center;gap:14px}article .sub{color:inherit}article p{font-size:1.1rem}article button,article .btn{font-size:1rem;padding:6px 13px}
+article{background:var(--panel);min-height:182px;border:2px solid #ffffff59}
+.open{display:flex;flex:1;flex-direction:column;justify-content:center;cursor:pointer;color:inherit;text-decoration:none}
+.m{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}.m~*{text-shadow:0 1px 8px #000}header:has(.m):after,article:has(.m):after{content:"";position:absolute;inset:0;background:#0007;z-index:-1}
+.body{padding:13px}h2{margin:0;font-size:1.3rem}.empty{color:var(--soft);opacity:.7}
+.row{display:flex;justify-content:center;flex-wrap:wrap;gap:6px;padding:0 8px 10px}
+button,.btn{font:inherit;font-weight:500;border:0;border-radius:99px;padding:8px 16px;background:var(--hi);color:#14213d;cursor:pointer;text-decoration:none}
+.top{display:flex;gap:8px;justify-content:space-between}[hidden]{display:none!important}
+dialog{width:min(440px,92vw);border:0;border-radius:18px;background:#1d2b4f;color:#fff;padding:18px}dialog::backdrop{background:#000a}
+label{display:block;margin-bottom:10px;color:var(--soft);font-size:.9rem}
+input,textarea{display:block;width:100%;font:inherit;padding:8px;border-radius:8px;border:1px solid #6d7ba8;background:#0e162c;color:#fff}
+</style></head><body>
+<div id="bg"></div>
+<main>
+<div class="top"><button id="back" hidden>Quay lại</button><span></span><button id="edit" hidden>Chỉnh sửa</button></div>
+<header id="hero"></header>
+<div id="grid"><p>Đang tải…</p></div>
+<p id="add" hidden style="margin-top:16px"><button>Thêm mục</button></p>
+<p id="note" role="status" style="margin-top:12px"></p>
+</main>
+<dialog id="dlg"><form id="form"></form></dialog>
+<script>
+const $=s=>document.querySelector(s);
+let db,assets,owner=false,editing=false,pid='home',parent=null,docs={},ready={},subs=[],bgKey;
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const btn=(x,f)=>{const b=el('button','',x);b.type='button';b.onclick=f;return b};
+function media(m,c){if(!m)return null;const v=m.t.startsWith('video');const e=el(v?'video':'img',c);e.src='/_blob/'+m.id;if(v){e.muted=e.autoplay=e.loop=e.playsInline=true;e.setAttribute('muted','')}else e.alt='';return e}
+const page=()=>docs[pid]||{};
+function tint(m,a){m.addEventListener(m.tagName==='VIDEO'?'loadeddata':'load',()=>{try{const c=el('canvas');c.width=c.height=24;const x=c.getContext('2d');x.drawImage(m,0,0,24,24);const d=x.getImageData(0,0,24,24).data,b={};for(let i=0;i<d.length;i+=4){const r=d[i],g=d[i+1],u=d[i+2],w=1+(Math.max(r,g,u)-Math.min(r,g,u))/32,s=b[(r>>6)+','+(g>>6)+','+(u>>6)]||=[0,0,0,0];s[0]+=r*w;s[1]+=g*w;s[2]+=u*w;s[3]+=w}const s=Object.values(b).sort((p,q)=>q[3]-p[3])[0],rgb=[0,1,2].map(i=>Math.round(s[i]/s[3]));a.style.color=`rgb(${rgb.map(v=>Math.round(v*.35+166))})`}catch(e){}},{once:true})}
+function items(id){return (docs[id]&&docs[id].items)||[1,2,3,4].map(n=>({id:(id==='home'?'':id)+'s'+n}))}
+function head(){return parent?items(parent).find(i=>i.id===pid)||{}:{name:page().name,sub:page().sub,img:page().img}}
+function render(){
+ if(!ready[pid]||(parent&&!ready[parent]))return;
+ const h=head(),p=page();
+ const key=p.bg?p.bg.id:'';if(key!==bgKey){bgKey=key;$('#bg').replaceChildren(...[media(p.bg)].filter(Boolean))}
+ const hero=$('#hero');hero.replaceChildren(...[media(h.img,'m'),el('h1','',h.name||'Chưa thêm tên'),el('p','sub',h.sub||'Chưa thêm tên phụ')].filter(Boolean));
+ if(editing){const b=btn('Sửa khung tên và ảnh nền',editHead);b.style.marginTop='14px';hero.append(b)}
+ document.title=h.name||'Trang của tôi';
+ $('#grid').replaceChildren(...items(pid).map(card));
+ $('#back').hidden=!parent;$('#edit').hidden=!owner;$('#edit').textContent=editing?'Xong':'Chỉnh sửa';$('#add').hidden=!editing;
+}
+function card(it){
+ const a=el('article'),o=el('a','open');o.href='#p-'+pid+'-'+it.id;
+ const m=media(it.img,'m');if(m){tint(m,a);a.append(m)}
+ const b=el('div','body');const has=it.name||it.sub||it.text||it.img||it.file||it.link;
+ b.append(el('h2',has?'':'empty',it.name||(has?'':'Chưa thêm')));
+ if(it.sub)b.append(el('p','sub',it.sub));if(it.text)b.append(el('p','',it.text));o.append(b);a.append(o);
+ const r=el('div','row');
+ const link=(t,u)=>{const l=el('a','btn',t);l.href=u;l.target='_blank';l.rel='noopener';r.append(l)};
+ if(it.link&&it.link.startsWith('https://'))link('Mở liên kết',it.link);
+ if(it.file)link('Mở tệp: '+it.file.n,'/_blob/'+it.file.id);
+ if(editing)r.append(btn('Sửa mục',()=>editItem(it)));
+ if(r.childNodes.length)a.append(r);return a;
+}
+async function save(id,change){const d={...(docs[id]||{}),...change};await db.doc('pages/'+id).set(d);docs[id]=d;render()}
+function open(fields,onSave,onDel){
+ const f=$('#form');f.replaceChildren();const inp={};
+ for(const [k,label,type,val] of fields){const l=el('label','',label);const i=el(type==='area'?'textarea':'input');if(type!=='area')i.type=type==='file'||type==='any'?'file':type;if(type==='file')i.accept='image/*,video/*';if(i.type!=='file')i.value=val||'';l.append(i);f.append(l);inp[k]=i}
+ const msg=el('p','sub'),row=el('div','top');
+ const ok=el('button','','Lưu');row.append(btn('Hủy',()=>$('#dlg').close()));
+ if(onDel){let sure=false;const d=btn('Xóa mục',async()=>{if(!sure){sure=true;d.textContent='Bấm lần nữa để xóa';return}try{await onDel();$('#dlg').close()}catch(e){msg.textContent=e.message}});row.append(d)}
+ row.append(ok);f.append(msg,row);
+ f.onsubmit=async e=>{e.preventDefault();ok.disabled=true;msg.textContent='Đang lưu…';
+  try{const v={};for(const k in inp){const i=inp[k];if(i.type!=='file'){v[k]=i.value.trim();continue}const file=i.files[0];if(!file)continue;if(!assets)throw Error('Không tải tệp lên được ở chế độ xem này.');const u=await assets.upload(file);v[k]={id:u.id,t:u.contentType,n:file.name}}
+   await onSave(v);$('#dlg').close()}catch(err){msg.textContent='Chưa lưu được: '+err.message;ok.disabled=false}};
+ $('#dlg').showModal();
+}
+const base=h=>[['name','Tên','text',h.name],['sub','Tên phụ','text',h.sub],['img','Nền của khung này (ảnh hoặc video)','file']];
+function editHead(){const h=head();open([...base(h),['bg','Ảnh nền toàn trang (ảnh hoặc video)','file']],async v=>{
+ const {bg,...rest}=v;
+ if(parent){await save(parent,{items:items(parent).map(i=>i.id===pid?{...i,...rest}:i)});if(bg)await save(pid,{bg})}
+ else await save(pid,v)})}
+function editItem(it){open([...base(it),['text','Nội dung chữ','area',it.text],['link','Đường link (https://…)','url',it.link],['file','Tệp đính kèm','any']],
+ v=>save(pid,{items:items(pid).map(i=>i.id===it.id?{...i,...v}:i)}),
+ ()=>save(pid,{items:items(pid).filter(i=>i.id!==it.id)}))}
+$('#add button').onclick=()=>save(pid,{items:[...items(pid),{id:'i'+Date.now().toString(36)}]}).catch(e=>$('#note').textContent='Chưa thêm được: '+e.message);
+$('#edit').onclick=()=>{editing=!editing;render()};
+$('#back').onclick=()=>{history.length>1?history.back():location.hash=''};
+function route(){
+ const m=location.hash.match(/^#p-([a-z0-9]+)-([a-z0-9]+)$/);parent=m?m[1]:null;pid=m?m[2]:'home';
+ $('#dlg').close();subs.forEach(u=>u());subs=[];ready={};$('#grid').textContent='Đang tải…';$('#hero').replaceChildren();scrollTo(0,0);
+ for(const id of [pid,parent].filter(Boolean))subs.push(db.doc('pages/'+id).onSnapshot(s=>{if(!s.exists&&s.metadata&&s.metadata.fromCache)return;docs[id]=s.exists?s.data():undefined;ready[id]=true;render()},e=>$('#note').textContent='Không tải được: '+e.message));
+}
+(async()=>{
+ const c=window.claude;db=c&&await c.use('db');
+ if(!db){$('#grid').textContent='Hãy đăng nhập Claude và mở trang đã xuất bản để xem nội dung.';return}
+ addEventListener('hashchange',route);route();
+ const user=await c.use('user');owner=(await user?.isOwner())??false;assets=owner?await c.use('assets'):null;render();
+})();
+</script></body></html>
